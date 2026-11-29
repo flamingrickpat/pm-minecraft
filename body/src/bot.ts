@@ -106,6 +106,7 @@ export type BlockCount = {
 export type EntityRef = {
   entity_id: number;
   entity_type: string;
+  username: string | null;
   display_name: string;
   position: Vector;
   distance: number;
@@ -2499,6 +2500,7 @@ function entityRef(entity: Entity, distance: number): EntityRef {
   return {
     entity_id: entity.id,
     entity_type: player ? "player" : name,
+    username: entity.username ?? null,
     display_name: entity.displayName ?? name,
     position: { x: entity.position.x, y: entity.position.y, z: entity.position.z },
     distance,

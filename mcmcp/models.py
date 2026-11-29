@@ -283,6 +283,7 @@ class EntityRef(BaseModel):
         description="Internal type, e.g. 'zombie', 'cow', 'item', 'player'."
     )
     display_name: str = Field(description="Human-readable name.")
+    username: str | None = Field(default=None, description="Minecraft account name when the body identifies a player.")
     position: Vec3f = Field(description="Current position.")
     distance: float = Field(description="Distance from you in blocks.")
     health: float | None = Field(

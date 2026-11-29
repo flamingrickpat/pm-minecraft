@@ -2218,6 +2218,7 @@ function entityRef(entity, distance) {
     return {
         entity_id: entity.id,
         entity_type: player ? "player" : name,
+        username: entity.username ?? null,
         display_name: entity.displayName ?? name,
         position: { x: entity.position.x, y: entity.position.y, z: entity.position.z },
         distance,
