@@ -138,6 +138,8 @@ class MinecraftTools:
               find_block cannot see. Read the `nearest` cell of each entry.
             - Entities (mobs, dropped items, players) include their `entity_id`,
               which you need for minecraft_attack_entity.
+              For a dropped item, `dropped_item` identifies the stack on the ground when visible.
+              Check your inventory after approaching it to confirm pickup.
             - `held_item` reports durability and max_durability. Tools break
               without further notice: check durability before you mine and
               carry spares.

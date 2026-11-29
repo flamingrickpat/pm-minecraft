@@ -147,11 +147,11 @@ class BlockRef(BaseModel):
 
 
 class InventoryItem(BaseModel):
-    """One stack of items in your inventory, aggregated view."""
+    """Item count and durability in the inventory slot, aggregate, or ground stack being observed."""
 
     name: str = Field(description="Internal item name, e.g. 'oak_planks'.")
     display_name: str = Field(description="Human-readable item name.")
-    count: int = Field(ge=0, description="How many you hold across all slots.")
+    count: int = Field(ge=0, description="Quantity at the reported location, summed across slots for an inventory aggregate.")
     slot: int | None = Field(
         default=None,
         description="Slot index when this refers to exactly one slot, else None.",
@@ -284,6 +284,7 @@ class EntityRef(BaseModel):
     )
     display_name: str = Field(description="Human-readable name.")
     username: str | None = Field(default=None, description="Minecraft account name when the body identifies a player.")
+    dropped_item: InventoryItem | None = Field(default=None, description="Observed stack on the ground, outside your inventory.")
     position: Vec3f = Field(description="Current position.")
     distance: float = Field(description="Distance from you in blocks.")
     health: float | None = Field(

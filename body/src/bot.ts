@@ -107,6 +107,7 @@ export type EntityRef = {
   entity_id: number;
   entity_type: string;
   username: string | null;
+  dropped_item: InventoryItem | null;
   display_name: string;
   position: Vector;
   distance: number;
@@ -423,7 +424,15 @@ export class MinecraftBody {
       if (distance > radius) {
         continue;
       }
-      list.push(entityRef(entity, distance));
+      // The spawn packet can arrive before the dropped stack's metadata packet.
+      let droppedItem: InventoryItem | null = null;
+      if (entity.name === "item" || entity.name === "Item" || entity.name === "item_stack") {
+        const stackIndex = Number(bot.supportFeature("metadataIxOfItem"));
+        if (entity.metadata[stackIndex] != null) {
+          droppedItem = itemFromStack(entity.getDroppedItem());
+        }
+      }
+      list.push(entityRef(entity, distance, droppedItem));
     }
     return list.sort((a, b) => a.distance - b.distance);
   }
@@ -2494,13 +2503,14 @@ type Entity = {
 
 type ItemWithFood = { foodPoints?: number | null };
 
-function entityRef(entity: Entity, distance: number): EntityRef {
+function entityRef(entity: Entity, distance: number, droppedItem: InventoryItem | null = null): EntityRef {
   const player = entity.username !== undefined;
   const name = entity.name ?? entity.mobType ?? entity.kind ?? "entity";
   return {
     entity_id: entity.id,
     entity_type: player ? "player" : name,
     username: entity.username ?? null,
+    dropped_item: droppedItem,
     display_name: entity.displayName ?? name,
     position: { x: entity.position.x, y: entity.position.y, z: entity.position.z },
     distance,

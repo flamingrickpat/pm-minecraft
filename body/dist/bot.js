@@ -175,7 +175,15 @@ export class MinecraftBody {
             if (distance > radius) {
                 continue;
             }
-            list.push(entityRef(entity, distance));
+            // The spawn packet can arrive before the dropped stack's metadata packet.
+            let droppedItem = null;
+            if (entity.name === "item" || entity.name === "Item" || entity.name === "item_stack") {
+                const stackIndex = Number(bot.supportFeature("metadataIxOfItem"));
+                if (entity.metadata[stackIndex] != null) {
+                    droppedItem = itemFromStack(entity.getDroppedItem());
+                }
+            }
+            list.push(entityRef(entity, distance, droppedItem));
         }
         return list.sort((a, b) => a.distance - b.distance);
     }
@@ -2212,13 +2220,14 @@ function playerStatus(bot) {
         in_water: inWater,
     };
 }
-function entityRef(entity, distance) {
+function entityRef(entity, distance, droppedItem = null) {
     const player = entity.username !== undefined;
     const name = entity.name ?? entity.mobType ?? entity.kind ?? "entity";
     return {
         entity_id: entity.id,
         entity_type: player ? "player" : name,
         username: entity.username ?? null,
+        dropped_item: droppedItem,
         display_name: entity.displayName ?? name,
         position: { x: entity.position.x, y: entity.position.y, z: entity.position.z },
         distance,
