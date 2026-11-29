@@ -1718,6 +1718,7 @@ export class MinecraftBody {
     const started = performance.now();
     const remaining = () => Math.max(0, timeoutMs - (performance.now() - started));
     const startPosition = vector(bot.entity.position);
+    const startingDeaths = this.deathCount;
     const movements = survivalMovements(bot, target);
     bot.pathfinder.setMovements(movements);
     this.currentCommand = command;
@@ -1783,10 +1784,25 @@ export class MinecraftBody {
         }),
       ]);
       await delay(150);
-      if (command === "minecraft_walk_to_exact" && (!bot.entity.onGround ||
-          !bot.entity.position.floored().equals(new Vec3(target.x, target.y, target.z).floored()))) {
-        return walkFailure(bot, target, "no_path", "The player did not settle in the requested cell.",
-          "partial", measuredHops(), performance.now() - started, diagnostic("outside_requested_cell"));
+      if (command === "minecraft_walk_to_exact") {
+        // Pathfinder can finish a downhill hop while the body is still falling into the cell.
+        const landingDeadline = performance.now() + Math.min(1000, remaining());
+        while (!bot.entity.onGround && !this.commandStopped && this.deathCount === startingDeaths &&
+            bot.health > 0 && performance.now() < landingDeadline) {
+          await delay(50);
+        }
+        if (this.commandStopped) {
+          return walkFailure(bot, target, "stopped", "The walk was stopped.",
+            "partial", measuredHops(), performance.now() - started, diagnostic("stopped"));
+        }
+        if (this.deathCount !== startingDeaths || bot.health <= 0) {
+          return walkFailure(bot, target, "movement_error", "The player died during the walk.",
+            "partial", measuredHops(), performance.now() - started, diagnostic("player_died"));
+        }
+        if (!bot.entity.onGround || !bot.entity.position.floored().equals(new Vec3(target.x, target.y, target.z).floored())) {
+          return walkFailure(bot, target, "no_path", "The player did not settle in the requested cell.",
+            "partial", measuredHops(), performance.now() - started, diagnostic("outside_requested_cell"));
+        }
       }
       if (distance(bot.entity.position, target) > this.configuration.walkReachedDistanceBlocks) {
         return walkFailure(bot, target, "no_path",
