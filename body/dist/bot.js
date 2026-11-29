@@ -1919,12 +1919,21 @@ function standableSurfaceNear(bot, x, z, radius) {
             for (let dz = -ring; dz <= ring; dz += 1) {
                 if (Math.max(Math.abs(dx), Math.abs(dz)) !== ring)
                     continue;
-                for (let y = 320; y >= -64; y -= 1) {
-                    const target = { x: cellX + dx, y, z: cellZ + dz };
-                    if (standable(bot, target)) {
-                        found.push({ target, ring });
-                        break;
+                for (let floorY = 319; floorY >= -64; floorY -= 1) {
+                    const floor = bot.blockAt(new Vec3(cellX + dx, floorY, cellZ + dz));
+                    if (floor === null)
+                        continue;
+                    if (floor.boundingBox === "empty") {
+                        // A liquid surface covers everything below, including dry caves.
+                        if (isLiquid(floor.name) || floor.isWaterlogged || floor.name === "bubble_column"
+                            || ["kelp", "kelp_plant", "seagrass", "tall_seagrass"].includes(floor.name))
+                            break;
+                        continue;
                     }
+                    const target = { x: cellX + dx, y: floorY + 1, z: cellZ + dz };
+                    if (standable(bot, target))
+                        found.push({ target, ring });
+                    break;
                 }
             }
         }

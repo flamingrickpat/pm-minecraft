@@ -2,7 +2,32 @@
 
 import pytest
 
+from test_infrastructure import LiveMinecraftTest
 from tests.live_case import BlockSpec, FillSpec, Layout, WorldExpectation, assert_failure_unchanged, assert_field, assert_message, assert_protocol_error, assert_response_image, assert_world_state, call_mcp, capture_failure_snapshot, capture_truth, parse_result, setup
+
+
+def test_surface_walk_ignores_dry_cave_below_pond(live_test: LiveMinecraftTest) -> None:
+    # The cave opens onto the player's flat ground. Its roof holds the pond.
+    scenario = setup(live_test, layout=Layout(
+        points=(("pond", (8, 5, 0)),),
+        fills=(
+            FillSpec((4, 4, -4), (12, 4, 4), "stone"),
+            FillSpec((4, 5, -4), (12, 5, -4), "stone"),
+            FillSpec((4, 5, 4), (12, 5, 4), "stone"),
+            FillSpec((4, 5, -3), (4, 5, 3), "stone"),
+            FillSpec((12, 5, -3), (12, 5, 3), "stone"),
+            FillSpec((5, 5, -3), (11, 5, 3), "water"),
+        ),
+    ))
+    before = capture_failure_snapshot(scenario)
+    truth = capture_truth(scenario)
+    target = {"x": "$pond.x", "z": "$pond.z"}
+    response = call_mcp(scenario, "minecraft_walk_to_surface", target)
+    result = parse_result(scenario, response, "minecraft_walk_to_surface", target, truth_before=truth)
+    assert result.ok is False
+    assert result.reason == "no_standable_surface"
+    assert_failure_unchanged(scenario, before)
+
 
 @pytest.mark.slow
 
