@@ -1,8 +1,24 @@
 """Live tests for minecraft_scan_horizon. Each test states its complete setup, MCP call, and assertions."""
 
 import pytest
+from mcmcp.models import ScanHorizonResult
+from test_infrastructure import LiveMinecraftTest
 
 from tests.live_case import BlockSpec, Includes, Layout, Length, NonEmpty, assert_field, assert_protocol_error, assert_response_image, call_mcp, capture_truth, parse_result, setup
+
+def test_reported_compass_headings_face_the_world_markers(live_test: LiveMinecraftTest) -> None:
+    scenario = setup(live_test, Layout(blocks=(
+        BlockSpec(key="east", offset=(4, 1, 0), block="emerald_block"),
+        BlockSpec(key="west", offset=(-4, 1, 0), block="redstone_block"),
+    )))
+    arguments = {"include_image": False}
+    truth = capture_truth(scenario)
+    response = call_mcp(scenario, "minecraft_scan_horizon", arguments)
+    scan = parse_result(scenario, response, "minecraft_scan_horizon", arguments, truth_before=truth)
+    assert isinstance(scan, ScanHorizonResult)
+    hits = {ray.cardinal: ray.block_name for ray in scan.rays if ray.pitch == 0 and ray.heading_degrees in (90, 270)}
+    assert hits == {"E": "emerald_block", "W": "redstone_block"}
+
 
 @pytest.mark.smoke
 def test_scan_horizon_empty_horizon(live_test):

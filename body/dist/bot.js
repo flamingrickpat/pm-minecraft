@@ -873,12 +873,13 @@ export class MinecraftBody {
             duration_ms: performance.now() - started,
         };
     }
-    raycastDirection(head, yawDeg, pitchDeg) {
+    raycastDirection(head, headingDeg, pitchDeg) {
         const bot = this.bot;
-        const yaw = yawDeg * Math.PI / 180;
+        const heading = headingDeg * Math.PI / 180;
         const pitch = pitchDeg * Math.PI / 180;
         const horizontal = Math.cos(pitch);
-        const direction = new Vec3(-Math.sin(yaw) * horizontal, Math.sin(pitch), -Math.cos(yaw) * horizontal).normalize();
+        // Compass headings increase clockwise from north (-Z) through east (+X).
+        const direction = new Vec3(Math.sin(heading) * horizontal, Math.sin(pitch), -Math.cos(heading) * horizontal).normalize();
         let lastCell = null;
         for (let rayDistance = 0; rayDistance <= 128; rayDistance += 0.25) {
             const point = head.offset(direction.x * rayDistance, direction.y * rayDistance, direction.z * rayDistance);
