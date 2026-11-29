@@ -19,7 +19,7 @@ import struct
 from types import UnionType
 from typing import Any, Union, get_args, get_origin, get_type_hints
 
-from pydantic import BaseModel
+from pydantic import BaseModel, TypeAdapter
 
 from mcmcp import constants, tools
 
@@ -324,8 +324,8 @@ def parse_result(
     assert response.isError is False
     assert response.structuredContent is not None
     assert any(part.type == "text" and part.text.strip() for part in response.content)
-    assert_model_shape(response.structuredContent, RESULT_MODELS[tool])
-    result = RESULT_MODELS[tool].model_validate(response.structuredContent)
+    result = TypeAdapter(RESULT_MODELS[tool]).validate_python(response.structuredContent)
+    assert_model_shape(response.structuredContent, type(result))
     payload = result.model_dump(mode="json")
     if "duration_ms" in payload:
         assert payload["duration_ms"] >= 0
@@ -411,8 +411,8 @@ def wait_for_action(scenario: Scenario, action: DuringAction) -> None:
 def assert_background_stopped(response: Any, tool: str, reason: str) -> None:
     """Check that an explicitly started background call was stopped."""
     assert response.isError is False
-    assert_model_shape(response.structuredContent, RESULT_MODELS[tool])
-    result = RESULT_MODELS[tool].model_validate(response.structuredContent)
+    result = TypeAdapter(RESULT_MODELS[tool]).validate_python(response.structuredContent)
+    assert_model_shape(response.structuredContent, type(result))
     assert result.ok is False
     assert result.reason == reason
     assert "stopped" in (result.message or "").lower()

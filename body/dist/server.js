@@ -6,6 +6,7 @@
  */
 import { createServer } from "node:http";
 import { log } from "./log.js";
+import { BlockNotLoaded } from "./bot.js";
 export function startServer(body, host, port, token) {
     const server = createServer(async (request, response) => {
         const started = performance.now();
@@ -52,7 +53,14 @@ export function startServer(body, host, port, token) {
         }
         if (request.method === "POST" && request.url === "/blocks") {
             const value = await readJson(request);
-            writeJson(response, 200, { blocks: body.blocks(value.positions) });
+            try {
+                writeJson(response, 200, { blocks: body.blocks(value.positions) });
+            }
+            catch (error) {
+                if (!(error instanceof BlockNotLoaded))
+                    throw error;
+                writeJson(response, 409, { error: { type: "BlockNotLoaded", message: error.message, position: error.position } });
+            }
             return;
         }
         if (request.method === "POST" && request.url === "/observe") {

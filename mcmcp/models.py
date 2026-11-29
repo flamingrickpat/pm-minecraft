@@ -675,6 +675,13 @@ class FindInteractablesResult(ToolOutcome):
     duration_ms: float = Field(description="Query time in milliseconds.")
 
 
+class UnloadedBlockResult(ToolOutcome):
+    ok: Literal[False] = False
+    reason: Literal["block_not_loaded"] = "block_not_loaded"
+    position: Vec3i = Field(description="Requested inspection center.")
+    unloaded_position: Vec3i = Field(description="First required cell outside the body's loaded world data.")
+
+
 class InspectBlockResult(ToolOutcome):
     """Everything about one block cell and its six neighbors.
 

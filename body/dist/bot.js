@@ -15,6 +15,13 @@ const { goals, Movements, pathfinder } = pathfinderPackage;
 const WALK_SPEED_BLOCKS_PER_SECOND = 4.3;
 const PATH_PLAN_MILLISECONDS = 5000;
 const WALK_STALL_MILLISECONDS = 5000;
+export class BlockNotLoaded extends Error {
+    position;
+    constructor(position) {
+        super(`No block data is loaded at ${position.x}, ${position.y}, ${position.z}.`);
+        this.position = position;
+    }
+}
 /** Protect every column touched by the standing survival player's width. */
 export function underPlayerSupport(feet, cell) {
     return cell.y < Math.floor(feet.y) && cell.x + 1 > feet.x - 0.3
@@ -1564,12 +1571,13 @@ export class MinecraftBody {
         const bot = this.bot;
         return positions.map((position) => {
             const block = bot.blockAt(new Vec3(position.x, position.y, position.z));
-            const current = block;
+            if (block === null)
+                throw new BlockNotLoaded(position);
             const bestTools = Object.values(bot.registry.itemsByName)
                 .filter((item) => /_(pickaxe|axe|shovel|hoe)$|^shears$/.test(item.name)
-                && current.canHarvest(item.id) === true
-                && current.digTime(item.id, false, false, false) < current.digTime(null, false, false, false))
-                .sort((a, b) => current.digTime(a.id, false, false, false) - current.digTime(b.id, false, false, false))
+                && block.canHarvest(item.id) === true
+                && block.digTime(item.id, false, false, false) < block.digTime(null, false, false, false))
+                .sort((a, b) => block.digTime(a.id, false, false, false) - block.digTime(b.id, false, false, false))
                 .map((item) => item.name);
             return {
                 position,
@@ -1581,10 +1589,10 @@ export class MinecraftBody {
                 properties: block.getProperties(),
                 collision_shapes: block.shapes.map((shape) => [...shape]),
                 best_tools: bestTools,
-                can_harvest_with_held: current.canHarvest(bot.heldItem?.type ?? null) === true,
-                drops: (current.drops ?? []).map((drop) => typeof drop === "number" ? drop : typeof drop.drop === "number" ? drop.drop : drop.drop.id)
+                can_harvest_with_held: block.canHarvest(bot.heldItem?.type ?? null) === true,
+                drops: (block.drops ?? []).map((drop) => typeof drop === "number" ? drop : typeof drop.drop === "number" ? drop.drop : drop.drop.id)
                     .map((id) => bot.registry.items[id]?.name).filter((name) => name !== undefined),
-                hardness: current.hardness ?? null,
+                hardness: block.hardness ?? null,
             };
         });
     }

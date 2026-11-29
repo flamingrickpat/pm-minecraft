@@ -7,7 +7,7 @@
 
 import { createServer, Server } from "node:http";
 import { log } from "./log.js";
-import { MinecraftBody, Vector } from "./bot.js";
+import { BlockNotLoaded, MinecraftBody, Vector } from "./bot.js";
 
 export function startServer(
   body: MinecraftBody,
@@ -65,7 +65,12 @@ export function startServer(
     }
     if (request.method === "POST" && request.url === "/blocks") {
       const value = await readJson(request) as { positions: Vector[] };
-      writeJson(response, 200, { blocks: body.blocks(value.positions) });
+      try {
+        writeJson(response, 200, { blocks: body.blocks(value.positions) });
+      } catch (error) {
+        if (!(error instanceof BlockNotLoaded)) throw error;
+        writeJson(response, 409, {error: {type: "BlockNotLoaded", message: error.message, position: error.position}});
+      }
       return;
     }
     if (request.method === "POST" && request.url === "/observe") {

@@ -19,7 +19,7 @@ import time
 from typing import Literal
 from uuid import uuid4
 
-from .body import MinecraftBody
+from .body import BlockNotLoaded, MinecraftBody
 from .body_models import BodyBlock, BodyState
 from .config import Configuration
 from .constants import (
@@ -82,6 +82,7 @@ from .models import (
     HorizonSector,
     InfoResult,
     InspectBlockResult,
+    UnloadedBlockResult,
     InteractableRef,
     InventoryChange,
     InventoryDelta,
@@ -478,8 +479,14 @@ class MinecraftRuntime:
 
     def minecraft_inspect_block(
         self, position: Vec3i, include_image: bool = False
-    ) -> InspectBlockResult:
+    ) -> InspectBlockResult | UnloadedBlockResult:
         self._require_body()
+        try:
+            return self._inspect_loaded_block(position, include_image)
+        except BlockNotLoaded as missing:
+            return UnloadedBlockResult(position=position, unloaded_position=missing.position, message=str(missing))
+
+    def _inspect_loaded_block(self, position: Vec3i, include_image: bool) -> InspectBlockResult:
         center_block = self.body.blocks([position]).blocks[0]
         if center_block.name in void_blocks:
             return InspectBlockResult(

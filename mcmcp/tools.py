@@ -73,6 +73,7 @@ from .models import (
     HarvestTreeResult,
     InfoResult,
     InspectBlockResult,
+    UnloadedBlockResult,
     ListCapabilitiesResult,
     ListWaypointsResult,
     MemoryHit,
@@ -224,7 +225,7 @@ class MinecraftTools:
     def minecraft_inspect_block(
         self,
         position: Vec3i, include_image: bool = False
-    ) -> InspectBlockResult:
+    ) -> InspectBlockResult | UnloadedBlockResult:
         """Examine one block cell: its identity, its six neighbors, its drops.
 
         The microscope. Use before mining something risky, before building next
@@ -252,8 +253,10 @@ class MinecraftTools:
             include_image: Attach a screenshot of the cell (default False).
 
         Failure modes:
-            - reason "not_found": no block exists at the cell (or chunk not
-              loaded). message says which.
+            - "not_found": the requested cell contains air.
+            - "block_not_loaded": the body has no data for the center or a
+              required neighbor. unloaded_position identifies the missing cell.
+              Observe your current location before choosing another target.
 
         See also: minecraft_find_block, minecraft_mine_block
         """

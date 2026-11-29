@@ -33,6 +33,12 @@ export type BodyConfiguration = {
 
 export type Vector = { x: number; y: number; z: number };
 
+export class BlockNotLoaded extends Error {
+  constructor(readonly position: Vector) {
+    super(`No block data is loaded at ${position.x}, ${position.y}, ${position.z}.`);
+  }
+}
+
 /** Protect every column touched by the standing survival player's width. */
 export function underPlayerSupport(feet: Vector, cell: Vector): boolean {
   return cell.y < Math.floor(feet.y) && cell.x + 1 > feet.x - 0.3
@@ -1822,27 +1828,27 @@ export class MinecraftBody {
     const bot = this.bot!;
     return positions.map((position) => {
       const block = bot.blockAt(new Vec3(position.x, position.y, position.z));
-      const current = block as any;
+      if (block === null) throw new BlockNotLoaded(position);
       const bestTools = Object.values(bot.registry.itemsByName)
         .filter((item) => /_(pickaxe|axe|shovel|hoe)$|^shears$/.test(item.name)
-          && current.canHarvest(item.id) === true
-          && current.digTime(item.id, false, false, false) < current.digTime(null, false, false, false))
-        .sort((a, b) => current.digTime(a.id, false, false, false) - current.digTime(b.id, false, false, false))
+          && block.canHarvest(item.id) === true
+          && block.digTime(item.id, false, false, false) < block.digTime(null, false, false, false))
+        .sort((a, b) => block.digTime(a.id, false, false, false) - block.digTime(b.id, false, false, false))
         .map((item) => item.name);
       return {
         position,
-        name: block!.name,
-        display_name: block!.displayName,
-        replaceable: block!.boundingBox === "empty",
+        name: block.name,
+        display_name: block.displayName,
+        replaceable: block.boundingBox === "empty",
         // Preserve observed state and cell-local collision boxes. A block name
         // or an open flag alone cannot establish clearance in a direction.
-        properties: block!.getProperties(),
-        collision_shapes: block!.shapes.map((shape) => [...shape]),
+        properties: block.getProperties(),
+        collision_shapes: block.shapes.map((shape) => [...shape]),
         best_tools: bestTools,
-        can_harvest_with_held: current.canHarvest(bot.heldItem?.type ?? null) === true,
-        drops: (current.drops ?? []).map((drop: any) => typeof drop === "number" ? drop : typeof drop.drop === "number" ? drop.drop : drop.drop.id)
+        can_harvest_with_held: block.canHarvest(bot.heldItem?.type ?? null) === true,
+        drops: (block.drops ?? []).map((drop) => typeof drop === "number" ? drop : typeof drop.drop === "number" ? drop.drop : drop.drop.id)
           .map((id: number) => bot.registry.items[id]?.name).filter((name: string | undefined) => name !== undefined),
-        hardness: current.hardness ?? null,
+        hardness: block.hardness ?? null,
       };
     });
   }

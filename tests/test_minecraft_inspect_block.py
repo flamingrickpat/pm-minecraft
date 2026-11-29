@@ -2,6 +2,8 @@
 
 import pytest
 
+from test_infrastructure import LiveMinecraftTest
+from mcmcp.models import UnloadedBlockResult
 from tests.live_case import BlockSpec, Layout, WorldExpectation, assert_failure_unchanged, assert_field, assert_message, assert_protocol_error, assert_response_image, assert_world_state, call_mcp, capture_failure_snapshot, capture_truth, parse_result, setup
 
 @pytest.mark.smoke
@@ -687,3 +689,15 @@ def test_inspect_block_air_cell__rain(live_test):
     assert_field(scenario, result, 'position', '$target')
     assert_response_image(res, result, result.image is not None)
     assert_failure_unchanged(scenario, failure_snapshot)
+
+def test_inspect_unloaded_chunk(live_test: LiveMinecraftTest) -> None:
+    scenario = setup(live_test)
+    position = {"x": 12_000_000, "y": 64, "z": 12_000_000}
+    arguments = {"position": position, "include_image": False}
+    truth_before = capture_truth(scenario)
+    response = call_mcp(scenario, "minecraft_inspect_block", arguments)
+    result = parse_result(scenario, response, "minecraft_inspect_block", arguments, truth_before=truth_before)
+    assert isinstance(result, UnloadedBlockResult)
+    assert result.reason == "block_not_loaded"
+    assert result.position.model_dump() == position
+    assert result.unloaded_position == result.position

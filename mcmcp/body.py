@@ -62,6 +62,12 @@ from .startup import patch_prismarine_viewer
 log = logging.getLogger("mcmcp.body")
 
 
+class BlockNotLoaded(RuntimeError):
+    def __init__(self, position: Vec3i, message: str) -> None:
+        super().__init__(message)
+        self.position: Vec3i = position
+
+
 class MinecraftBody:
     """Own one Node child and call its typed local endpoints."""
 
@@ -348,6 +354,8 @@ class MinecraftBody:
                         error_type = body_error.get("type", "Error")
                     except (ValueError, KeyError, TypeError):
                         response.raise_for_status()
+                    if response.status_code == 409 and path == "/blocks" and error_type == "BlockNotLoaded":
+                        raise BlockNotLoaded(Vec3i.model_validate(body_error["position"]), message)
                     raise RuntimeError(f"Player body {error_type}: {message}")
                 return response.json()
             except requests.ConnectionError as error:
