@@ -441,6 +441,7 @@ class BodyStaircase(BaseModel):
     dug_cells: list[Vec3i] = Field(default_factory=list)
     blocks_dug: int
     hazards_found: list[str]
+    terrain_stop: str | None = None
     torches_placed: int
 
 

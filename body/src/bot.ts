@@ -235,7 +235,11 @@ export type HorizonRay = { heading_degrees: number; cardinal: string; pitch: num
 export type HorizonSector = { cardinal: string; terrain: string; notable_blocks: string[] };
 export type HorizonLandmark = { kind: string; cardinal: string; confidence: string; evidence: string[] };
 export type BodyScanHorizon = { origin: Vector; rays: HorizonRay[]; sectors: HorizonSector[]; landmarks: HorizonLandmark[]; duration_ms: number };
-export type StaircaseOutcome = { depth_requested: number; depth_achieved: number; end_position: Vector; blocks_dug: number; dug_cells: Vector[]; hazards_found: string[]; torches_placed: number };
+export type StaircaseOutcome = {
+  depth_requested: number; depth_achieved: number; end_position: Vector;
+  blocks_dug: number; dug_cells: Vector[]; hazards_found: string[]; torches_placed: number;
+  terrain_stop: string | null;
+};
 export type SkillOutcome = { status: "ok" | "timeout" | "stopped" | "typescript_error" | "access_denied"; reason: string | null; stdout_tail: string | null; stderr_tail: string | null; heartbeats: number; duration_ms: number };
 
 export type CraftResult = {
@@ -1180,6 +1184,7 @@ export class MinecraftBody {
     const dir = forwardStep(notchianDegrees);
     const hazards: string[] = [];
     const dugCells: Vector[] = [];
+    let terrainStop: string | null = null;
     let torchesPlaced = 0;
     let depthAchieved = 0;
     const startingDeaths = this.deathCount;
@@ -1196,18 +1201,23 @@ export class MinecraftBody {
         const stepCell = feet.offset(dir.x, -1, dir.z);
         // The carved cell is body space. Its floor must remain intact.
         // Timed forward input can cross this landing and fall into a cave.
-        const floor = bot.blockAt(stepCell.offset(0, -1, 0));
+        const floorCell = stepCell.offset(0, -1, 0);
+        const floor = bot.blockAt(floorCell);
         const floorHazard = staircaseFloorHazard(floor === null ? null : {
           block_name: floor.name, is_solid: floor.boundingBox === "block",
         });
         if (floorHazard !== null) {
           hazards.push(floorHazard);
+          terrainStop = `The proposed landing at ${stepCell} needs a stable floor. The floor at ${floorCell} ` +
+            (floor === null ? "is outside loaded terrain." : `contains ${floor.name}.`);
           break;
         }
         const stepBlock = bot.blockAt(stepCell);
         const stepHazard = stairHazardName(stepBlock);
         if (stepHazard !== null) {
           hazards.push(stepHazard);
+          terrainStop = `The descent stopped at the proposed step ${stepCell}, ` +
+            (stepBlock === null ? "which is outside loaded terrain." : `which contains ${stepBlock.name}.`);
           break;
         }
         let stopped = false;
@@ -1221,6 +1231,7 @@ export class MinecraftBody {
           const cellHazard = stairHazardName(block);
           if (cellHazard !== null) {
             hazards.push(cellHazard);
+            terrainStop = `The descent stopped while clearing the notch. The cell at ${cell} contains ${block.name}.`;
             stopped = true;
             break;
           }
@@ -1241,6 +1252,7 @@ export class MinecraftBody {
         if (stopped) break;
         if (!standable(bot, vector(stepCell))) {
           hazards.push("landing_changed");
+          terrainStop = `The landing at ${stepCell} changed during digging. Inspect its floor and headroom.`;
           break;
         }
         const beforeStep = vector(feet);
@@ -1278,6 +1290,7 @@ export class MinecraftBody {
       dug_cells: dugCells,
       blocks_dug: dugCells.length,
       hazards_found: hazards,
+      terrain_stop: terrainStop,
       torches_placed: torchesPlaced,
     };
   }

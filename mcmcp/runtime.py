@@ -1897,10 +1897,13 @@ class MinecraftRuntime:
         reason = "player_died" if died else result.hazards_found[0] if result.hazards_found else None
         if result.depth_achieved != depth and reason is None:
             reason = "partial_descent"
+        message = result.terrain_stop
+        if reason and message is None:
+            message = "The descent stopped. Inspect the current body and landing before another action."
         return StaircaseResult(
             ok=reason is None,
             reason=reason,
-            message="The descent stopped. Inspect the current body and landing before another action." if reason else None,
+            message=message,
             depth_requested=result.depth_requested,
             depth_achieved=result.depth_achieved,
             end_position=result.end_position,
