@@ -106,6 +106,13 @@ class CommandStatus(ToolOutcome):
     cancellation_requested: bool
 
 
+class BodyClaim(ToolOutcome):
+    owner: str
+    epoch: int
+    session: str
+    active: bool
+
+
 class CommandGate:
     def __init__(self, fence: BodyFence | None = None) -> None:
         self.mutex = threading.Lock()
@@ -124,6 +131,31 @@ class CommandGate:
                 elapsed_seconds=time.monotonic() - self.running[1] if self.running else 0,
                 cancellation_requested=self.cancel is not None and self.cancel.is_set(),
             )
+
+    def claim_body(self, owner: str, session: str, epoch: int | None) -> BodyClaim | NotConnected:
+        """Allocate or validate the token while the body command gate is idle."""
+        if not owner or not session or (epoch is not None and epoch < 1):
+            raise ValueError("A body claim needs an owner and session. An explicit epoch must be positive.")
+        fence = self.fence
+        assert fence is not None
+        with self.idle:
+            while self.running is not None:
+                self.idle.wait()
+            if self.connection is not None and self.connection.runtime.body is None:
+                return NotConnected()
+            current_epoch: int = fence.state["epoch"]
+            if epoch is None:
+                same_session = fence.state["active"] and fence.state["owner"] == owner and fence.state["session"] == session
+                epoch = current_epoch if same_session else current_epoch + 1
+            claim = BodyClaim(ok=True, owner=owner, epoch=epoch, session=session, active=True)
+            token = {"owner": claim.owner, "epoch": claim.epoch, "session": claim.session, "active": claim.active}
+            if epoch == current_epoch:
+                fence.validate("claim", token)
+            elif epoch < current_epoch:
+                raise PermissionError("Stale Minecraft body epoch.")
+            else:
+                fence.commit(token)
+            return claim
 
     def call(self, method: Any, *args: Any, **kwargs: Any) -> Any:
         if method.__name__ in CONCURRENT_TOOLS:
@@ -303,21 +335,11 @@ def build_server(configuration: Configuration) -> FastMCP:
             mcp.tool(output_schema=_tool_output_schema(method))(wrapper)
 
     @mcp.tool()
-    def minecraft_body_claim(owner: str, epoch: int, session: str) -> dict:
+    def minecraft_body_claim(owner: str, session: str, epoch: int | None = None) -> ToolResult:
         """Fence a replacement session after all earlier commands finish."""
-        if not owner or not session or epoch < 1:
-            raise ValueError("A body claim needs an owner, session, and positive epoch.")
-        with gate.idle:
-            if gate.connection and runtime.body is None:
-                return NotConnected().model_dump()
-            gate.idle.wait_for(lambda: gate.running is None)
-            token = {"owner": owner, "epoch": epoch, "session": session, "active": True}
-            if epoch == fence.state["epoch"]:
-                fence.validate("claim", token)
-                return {"ok": True, **fence.state}
-            if epoch < fence.state["epoch"]:
-                raise PermissionError("Stale Minecraft body epoch.")
-            return fence.commit(token)
+        claim = gate.claim_body(owner, session, epoch)
+        data, content = _serialize_result(claim)
+        return ToolResult(content=[TextContent(type="text", text=content)], structured_content=data)
 
     @mcp.tool()
     def minecraft_body_release(owner: str, epoch: int, session: str) -> dict:
