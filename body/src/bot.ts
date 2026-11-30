@@ -613,15 +613,21 @@ export class MinecraftBody {
       return walkFailure(bot, requested, "no_standable_surface", "No standable surface near the target.", "no_path", 0, 0);
     }
     let totalHops = 0;
-    const finish = (step: WalkResult) => walkFailure(
-      bot, surface, step.reason, step.message ?? "The surface approach did not reach its target.",
-      step.status === "no_path" && distance(surfaceStart, bot.entity.position) > 0.05 ? "partial" : step.status,
-      totalHops, performance.now() - started,
-      { ...walkDiagnostics(bot, surface, step.diagnostics.cause),
-        path_status: step.diagnostics.path_status,
-        error_name: step.diagnostics.error_name,
-        error_message: step.diagnostics.error_message },
-    );
+    const finish = (step: WalkResult): WalkResult => {
+      const result = walkFailure(
+        bot, surface, step.reason, step.message ?? "The surface approach did not reach its target.",
+        step.status === "no_path" && distance(surfaceStart, bot.entity.position) > 0.05 ? "partial" : step.status,
+        totalHops, performance.now() - started,
+        { ...walkDiagnostics(bot, surface, step.diagnostics.cause),
+          path_status: step.diagnostics.path_status,
+          error_name: step.diagnostics.error_name,
+          error_message: step.diagnostics.error_message },
+      );
+      if (step.diagnostics.cause === "outside_reached_distance") {
+        result.message = `The walk ended ${result.distance_remaining.toFixed(2)} blocks from the requested surface at (${surface.x}, ${surface.y}, ${surface.z}).`;
+      }
+      return result;
+    };
     const result = await this.walk("minecraft_walk_to_surface", surface, new goals.GoalBlock(surface.x, surface.y, surface.z), remaining());
     totalHops += result.hops;
     if (result.status === "reached") return { ...result, duration_ms: performance.now() - started };
