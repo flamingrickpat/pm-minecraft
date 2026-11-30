@@ -1011,8 +1011,6 @@ class MinecraftRuntime:
             for block in placed_blocks
             if block.name == material_name
         ]
-        if placed:
-            self.assist.remove_items(material_name, len(placed))
         after = self.body.state()
         failure = "server_rejected" if rejected else (
             "state_sync_failed" if sync_failure else None

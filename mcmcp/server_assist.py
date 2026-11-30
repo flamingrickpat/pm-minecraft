@@ -58,19 +58,26 @@ class ServerAssist:
         )
 
     def place_cells(self, material: str, cells: list[Vec3i]) -> list[str]:
-        """Place blocks into cells already classified as replaceable."""
+        """Charge one material for each placement accepted by the server."""
         name = self._name(material)
         with MCRcon(
             self.configuration.rcon_host,
             self.configuration.rcon_password,
             port=self.configuration.rcon_port,
         ) as client:
-            return [
-                client.command(
+            replies: list[str] = []
+            for cell in cells:
+                reply = client.command(
                     f"setblock {cell.x} {cell.y} {cell.z} {name} replace"
                 )
-                for cell in cells
-            ]
+                replies.append(reply)
+                if "Changed the block" in reply:
+                    # Gravity and block updates can move or drop the material
+                    # before the client observes the requested cell.
+                    debit = client.command(f"clear {self.configuration.player_name} {name} 1")
+                    if not debit.startswith("Removed 1 "):
+                        raise RuntimeError(f"Server placed {name} at {cell} but could not charge one item: {debit}")
+            return replies
 
     def pillar_step(self, material: str, cell: Vec3i, x: float, y: float, z: float) -> str:
         """Place one inventory block at the player's feet and move them above it."""
