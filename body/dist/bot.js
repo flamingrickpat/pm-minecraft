@@ -747,6 +747,70 @@ export class MinecraftBody {
         }
         return result(false, "state_sync_failed");
     }
+    async placeBed(position, material) {
+        const bot = this.bot;
+        const foot = new Vec3(position.x, position.y, position.z);
+        const result = (reason, head = null) => ({
+            ok: reason === null, reason, position: vector(foot), head_position: head && vector(head),
+        });
+        const item = bot.inventory.items().find((candidate) => candidate.name === material);
+        if (!item)
+            return result("missing_material");
+        const floor = bot.blockAt(foot.offset(0, -1, 0));
+        if (!floor || floor.boundingBox === "empty")
+            return result("no_support");
+        const feet = bot.entity.position;
+        if (feet.offset(0, 1.62, 0).distanceTo(foot.offset(0.5, 0, 0.5)) > 5)
+            return result("out_of_range");
+        const isOpen = (cell) => {
+            const name = bot.blockAt(cell)?.name;
+            return name === "air" || name === "cave_air" || name === "void_air";
+        };
+        if (!isOpen(foot))
+            return result("occupied");
+        const headFits = (head) => isOpen(head) && !Object.values(bot.entities).some(({ type, position: player }) => type === "player" && head.x + 1 > player.x - 0.3 && head.x < player.x + 0.3
+            && head.z + 1 > player.z - 0.3 && head.z < player.z + 0.3
+            && head.y + 1 > player.y && head.y < player.y + 1.8);
+        const direction = [
+            { facing: "north", dx: 0, dz: -1 },
+            { facing: "east", dx: 1, dz: 0 },
+            { facing: "south", dx: 0, dz: 1 },
+            { facing: "west", dx: -1, dz: 0 },
+        ].find(({ dx, dz }) => headFits(foot.offset(dx, 0, dz)));
+        if (!direction)
+            return result("bed_obstructed");
+        const { facing, dx, dz } = direction;
+        const head = foot.offset(dx, 0, dz);
+        await bot.equip(item, "hand");
+        await bot.lookAt(bot.entity.position.offset(dx, 1.62, dz));
+        if (!isOpen(foot) || !headFits(head))
+            return result("bed_obstructed");
+        const support = bot.blockAt(floor.position);
+        if (!support || support.boundingBox === "empty")
+            return result("no_support");
+        // Keep the selected yaw while clicking the top of the support block.
+        const placementBot = bot;
+        const wasSneaking = bot.getControlState("sneak");
+        bot.setControlState("sneak", true);
+        try {
+            await placementBot._genericPlace(support, new Vec3(0, 1, 0), { forceLook: "ignore" });
+        }
+        finally {
+            bot.setControlState("sneak", wasSneaking);
+        }
+        const matches = (cell, part) => {
+            const block = bot.blockAt(cell);
+            return block?.name === material && block.getProperties().part === part
+                && block.getProperties().facing === facing;
+        };
+        const deadline = Date.now() + 2000;
+        while (Date.now() < deadline) {
+            if (matches(foot, "foot") && matches(head, "head"))
+                return result(null, head);
+            await delay(50);
+        }
+        return result("state_sync_failed");
+    }
     async craftMax(itemName, limit) {
         const bot = this.bot;
         const item = bot.registry.itemsByName[itemName];

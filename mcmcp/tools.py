@@ -603,6 +603,10 @@ class MinecraftTools:
             4 high, 11 long. `end` defaults to `start` (single block/column
             start cell).
 
+        For a bed, pass its foot as `start` within normal interaction reach.
+        The tool picks a clear neighboring cell for the head and reports both
+        halves. Each bed consumes one item.
+
         SHAPES (cells chosen from the start..end bounding box, /fill style):
             - fill       solid box, every cell.
             - shell      hollow box: floor, ceiling and all four walls - a

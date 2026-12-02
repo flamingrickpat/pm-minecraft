@@ -5,13 +5,54 @@ import pytest
 from tests.live_case import BlockSpec, Layout, Length, WorldExpectation, assert_failure_unchanged, assert_field, assert_message, assert_protocol_error, assert_response_image, assert_world_state, call_mcp, capture_failure_snapshot, capture_truth, parse_result, setup
 
 
+@pytest.mark.parametrize("east_clear", [True, False])
+def test_build_bed_fits_from_one_coordinate(live_test, east_clear):
+    scenario = setup(
+        live_test,
+        layout=Layout(
+            player_offset=(0.5, 0, 2.5),
+            blocks=(
+                BlockSpec(key="player_support", offset=(0, -1, 2), block="stone"),
+                BlockSpec(key="foot", offset=(2, 0, 0), block="air"),
+                BlockSpec(key="support", offset=(2, -1, 0), block="stone"),
+                BlockSpec(key="north", offset=(2, 0, -1), block="stone"),
+                BlockSpec(key="east", offset=(3, 0, 0), block="air" if east_clear else "stone"),
+                BlockSpec(key="east_support", offset=(3, -1, 0), block="stone"),
+                BlockSpec(key="south", offset=(2, 0, 1), block="stone"),
+                BlockSpec(key="west", offset=(1, 0, 0), block="stone"),
+            ),
+            items=(("red_bed", 1),),
+        ),
+    )
+    arguments = {"shape": "fill", "material": "red_bed", "start": "$foot"}
+    truth_before = capture_truth(scenario)
+    response = call_mcp(scenario, "minecraft_build", arguments, timeout=660)
+    result = parse_result(scenario, response, "minecraft_build", arguments, truth_before=truth_before)
+    assert result.ok is east_clear
+    assert result.placed_count == (2 if east_clear else 0)
+    assert result.reason == (None if east_clear else "bed_obstructed")
+    assert_world_state(scenario, (
+        WorldExpectation(kind="block", target="foot", expected="red_bed" if east_clear else "air"),
+        WorldExpectation(kind="block", target="east", expected="red_bed" if east_clear else "stone"),
+        WorldExpectation(kind="block", target="north", expected="stone"),
+        WorldExpectation(kind="inventory", target="red_bed", expected=0 if east_clear else 1),
+    ))
+    if east_clear:
+        for key, part in (("foot", "foot"), ("east", "head")):
+            properties = live_test.block(**scenario.context[key])["properties"]
+            assert properties["part"] == part
+            assert properties["facing"] == "east"
+
+
 def test_build_fill_skips_blocks_occupied_by_player(live_test):
     scenario = setup(
         live_test,
         layout=Layout(
+            player_offset=(0.5, 0, 2.5),
             blocks=(
-                BlockSpec(key='player_feet', offset=(0, 0, 0), block='air'),
-                BlockSpec(key='player_head', offset=(0, 1, 0), block='air'),
+                BlockSpec(key='player_support', offset=(0, -1, 2), block='stone'),
+                BlockSpec(key='player_feet', offset=(0, 0, 2), block='air'),
+                BlockSpec(key='player_head', offset=(0, 1, 2), block='air'),
             ),
             items=(('cobblestone', 2),),
         ),

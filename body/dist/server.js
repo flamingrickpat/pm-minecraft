@@ -51,6 +51,11 @@ export function startServer(body, host, port, token) {
             writeJson(response, 200, await body.placeDoor(value.position, value.material));
             return;
         }
+        if (request.method === "POST" && request.url === "/place_bed") {
+            const value = await readJson(request);
+            writeJson(response, 200, await body.placeBed(value.position, value.material));
+            return;
+        }
         if (request.method === "POST" && request.url === "/blocks") {
             const value = await readJson(request);
             try {

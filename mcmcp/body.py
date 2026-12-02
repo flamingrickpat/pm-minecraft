@@ -27,6 +27,7 @@ from .body_models import (
     BodyCraft,
     BodyCraftMax,
     BodyDrop,
+    BodyBedPlacement,
     BodyDoorPlacement,
     BodyEat,
     BodyEquip,
@@ -277,6 +278,10 @@ class MinecraftBody:
     def place_door(self, position: Vec3i, material: str) -> BodyDoorPlacement:
         """Place both door halves through one ordinary Mineflayer action."""
         return BodyDoorPlacement.model_validate(self._request("POST", "/place_door", {
+            "position": position.model_dump(), "material": material}))
+
+    def place_bed(self, position: Vec3i, material: str) -> BodyBedPlacement:
+        return BodyBedPlacement.model_validate(self._request("POST", "/place_bed", {
             "position": position.model_dump(), "material": material}))
 
     def mine(self, position: Vec3i) -> BodyMine:

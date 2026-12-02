@@ -974,9 +974,9 @@ class BuildResult(ToolOutcome):
     """Outcome of a programmatic build (wall/floor/box/staircase/...).
 
     Ordinary blocks use server-assisted placement and consume inventory.
-    Doors use native placement: one item creates lower and upper cells.
-    The placed list includes the automatic upper cell even when only the lower
-    cell was requested. The tool never replaces a solid block. Skipped cells
+    Doors and beds use native placement. One item creates both cells.
+    The placed list includes both halves even when only the anchor cell was
+    requested. The tool never replaces a solid block. Skipped cells
     are grouped as occupied, out of range, or missing material.
     """
 

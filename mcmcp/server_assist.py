@@ -60,6 +60,8 @@ class ServerAssist:
     def place_cells(self, material: str, cells: list[Vec3i]) -> list[str]:
         """Charge one material for each placement accepted by the server."""
         name = self._name(material)
+        if name.endswith("_bed"):
+            raise ValueError("Beds require native two-cell placement.")
         with MCRcon(
             self.configuration.rcon_host,
             self.configuration.rcon_password,
@@ -82,6 +84,8 @@ class ServerAssist:
     def pillar_step(self, material: str, cell: Vec3i, x: float, y: float, z: float) -> str:
         """Place one inventory block at the player's feet and move them above it."""
         name = self._name(material)
+        if name.endswith("_bed"):
+            raise ValueError("Beds require native two-cell placement.")
         reply = self._command(f"setblock {cell.x} {cell.y} {cell.z} {name} replace")
         if "Changed the block" not in reply:
             return reply

@@ -278,6 +278,13 @@ class BodyDoorPlacement(BaseModel):
     upper_position: Vec3i
 
 
+class BodyBedPlacement(BaseModel):
+    ok: bool
+    reason: str | None
+    position: Vec3i
+    head_position: Vec3i | None
+
+
 class BodyMine(BaseModel):
     ok: bool
     reason: Literal["unharvestable", "target_changed", "unsafe_support"] | None

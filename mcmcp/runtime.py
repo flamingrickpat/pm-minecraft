@@ -977,9 +977,9 @@ class MinecraftRuntime:
                 duration_ms=(time.monotonic() - started) * 1000,
             )
 
-        if material_name.endswith("_door"):
-            result = self._build_doors(shape, material, material_name, cells, in_range, out_of_range,
-                                       bounds, state, generation, started)
+        if material_name.endswith(("_door", "_bed")):
+            result = self._build_multiblock(shape, material, material_name, cells, in_range, out_of_range,
+                                            bounds, state, generation, started)
             result.image = self.body.screenshot() if include_image else None
             result.duration_ms = (time.monotonic() - started) * 1000
             return result
@@ -1046,13 +1046,10 @@ class MinecraftRuntime:
             duration_ms=(time.monotonic() - started) * 1000,
         )
 
-    def _build_doors(self, shape, material, material_name, cells, in_range, out_of_range,
-                     bounds, state, generation, started) -> BuildResult:
-        """Use one inventory door per lower cell and retain both actual halves.
-
-        A request may name the lower cell or both cells. Native placement
-        creates the upper half. It never uses server-assisted default states.
-        """
+    def _build_multiblock(self, shape, material, material_name, cells, in_range, out_of_range,
+                          bounds, state, generation, started) -> BuildResult:
+        """Place one item per anchor and report both cells created by Minecraft."""
+        kind = "bed" if material_name.endswith("_bed") else "door"
         placed, occupied, handled = [], [], set()
         missing = 0
         failure, message = None, None
@@ -1061,7 +1058,7 @@ class MinecraftRuntime:
             if key in handled:
                 continue
             if generation != self._stop_generation:
-                failure, message = "stopped", "Door construction was stopped before its next placement."
+                failure, message = "stopped", f"{kind.capitalize()} construction was stopped before its next placement."
                 break
             block = self.body.blocks([cell]).blocks[0]
             if not block.replaceable:
@@ -1070,11 +1067,22 @@ class MinecraftRuntime:
             if _inventory_counts(self.body.state().inventory).get(material_name, 0) == 0:
                 missing += 1
                 continue
-            result = self.body.place_door(cell, material_name)
+            if kind == "bed":
+                result = self.body.place_bed(cell, material_name)
+                other_position = result.head_position
+            else:
+                result = self.body.place_door(cell, material_name)
+                other_position = result.upper_position
             if not result.ok:
-                failure, message = result.reason, f"Native door placement failed: {result.reason}."
+                failure = result.reason
+                message = (
+                    "No adjacent space fits the bed. The target is the foot of the bed."
+                    if failure == "bed_obstructed"
+                    else f"Native {kind} placement failed: {failure}."
+                )
                 break
-            for position in (result.position, result.upper_position):
+            assert other_position is not None
+            for position in (result.position, other_position):
                 handled.add((position.x, position.y, position.z))
                 placed.append(PlacedCell(position=position, block_name=material_name))
         complete = (failure is None and not occupied and not out_of_range and not missing
@@ -1144,7 +1152,7 @@ class MinecraftRuntime:
                 camera=before.camera, blocks_placed=0, climbed=0,
                 inventory_delta=None, image=self.body.screenshot(),
             )
-        if held.name not in {entry.name for entry in self.body.catalog().blocks}:
+        if held.name.endswith("_bed") or held.name not in {entry.name for entry in self.body.catalog().blocks}:
             return PillarUpResult(
                 ok=False, reason="not_placeable", message="The held item is not a placeable block.",
                 camera=before.camera, blocks_placed=0, climbed=0,
